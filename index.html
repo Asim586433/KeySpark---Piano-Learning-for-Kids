@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>KeySpark - Piano Learning for Kids</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Fredoka One', 'Comic Neue', 'Segoe UI', cursive;
+            background: linear-gradient(135deg, #1A1A2E 0%, #16213E 100%);
+            overflow: hidden;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Floating musical notes animation */
+        @keyframes floatNote {
+            0% {
+                transform: translateY(100vh) rotate(0deg);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.3;
+            }
+            90% {
+                opacity: 0.3;
+            }
+            100% {
+                transform: translateY(-100px) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        .floating-note {
+            position: fixed;
+            font-size: 30px;
+            pointer-events: none;
+            z-index: 0;
+            animation: floatNote linear infinite;
+        }
+
+        /* Main container */
+        .app-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        /* Tempo Screen */
+        .screen {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            background: linear-gradient(135deg, #1A1A2E 0%, #16213E 100%);
+        }
+
+        .screen.hidden {
+            transform: translateX(-100%);
+        }
+
+        /* Tempo Selection UI */
+        .tempo-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            padding: 20px;
+        }
+
+        .logo {
+            font-size: 48px;
+            color: #FFD700;
+            text-shadow: 3px 3px 0px #FF8C00;
+            margin-bottom: 60px;
+            animation: bounce 2s ease-in-out infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .timeline-container {
+            position: relative;
+            width: 80%;
+            max-width: 800px;
+            margin: 40px auto;
+        }
+
+        .timeline-track {
+            position: relative;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        .timeline-fill {
+            position: absolute;
+            height: 100%;
+            background: linear-gradient(90deg, #FFD700, #FF8C00);
+            border-radius: 10px;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .timeline-marks {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+            margin-bottom: 30px;
+        }
+
+        .timeline-mark {
+            text-align: center;
+            color: white;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+
+        .timeline-mark.active {
+            color: #FFD700;
+            transform: scale(1.1);
+        }
+
+        .arrow-handle {
+            position: absolute;
+            top: -25px;
+            left: 0%;
+            transform: translateX(-50%);
+            font-size: 50px;
+            cursor: pointer;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.3));
+            transition: left 0.3s ease;
+        }
+
+        .bpm-display {
+            text-align: center;
+            margin: 30px 0;
+        }
+
+        .bpm-number {
+            font-size: 72px;
+            color: #FFD700;
+            font-weight: bold;
+            background: rgba(0,0,0,0.5);
+            padding: 10px 30px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+
+        .bpm-label {
+            color: white;
+            font-size: 18px;
+            margin-top: 10px;
+        }
+
+        .play-button {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            font-size: 28px;
+            font-family: 'Fredoka One', cursive;
+            padding: 20px 60px;
+            border: none;
+            border-radius: 60px;
+            cursor: pointer;
+            margin-top: 40px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .play-button:active {
+            transform: scale(0.95);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+
+        /* Practice Screen */
+        .practice-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            background: #1A1A2E;
+        }
+
+        /* Top half - Sheet Music */
+        .sheet-music-area {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.1);
+            margin: 20px;
+            border-radius: 20px;
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+        }
+
+        .staff-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow-x: auto;
+            overflow-y: visible;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        #staffCanvas {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+        }
+
+        /* Controls bar */
+        .controls-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: rgba(0,0,0,0.5);
+            margin: 0 20px;
+            border-radius: 15px;
+        }
+
+        .tempo-box {
+            background: #FFD700;
+            color: #1A1A2E;
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .tempo-box:active {
+            transform: scale(0.95);
+        }
+
+        .playback-button {
+            background: #4CAF50;
+            color: white;
+            font-size: 24px;
+            padding: 10px 30px;
+            border: none;
+            border-radius: 40px;
+            cursor: pointer;
+            font-family: 'Fredoka One', cursive;
+        }
+
+        /* Bottom half - Piano Keyboard */
+        .piano-area {
+            height: 300px;
+            margin: 20px;
+            position: relative;
+            background: linear-gradient(180deg, #2a2a3e 0%, #1a1a2e 100%);
+            border-radius: 20px;
+            padding: 20px;
+        }
+
+        .hand-container {
+            position: absolute;
+            top: -60px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 100px;
+            pointer-events: none;
+        }
+
+        .hand-svg {
+            width: 100%;
+            height: auto;
+        }
+
+        .keyboard-container {
+            position: relative;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+        }
+
+        .key {
+            cursor: pointer;
+            transition: all 0.05s linear;
+            user-select: none;
+        }
+
+        .white-key {
+            fill: white;
+            stroke: #333;
+            stroke-width: 2;
+            rx: 5;
+        }
+
+        .white-key.pressed {
+            fill: #FFD700;
+            transform: translateY(4px);
+        }
+
+        .black-key {
+            fill: #333;
+            stroke: #1a1a1a;
+            stroke-width: 2;
+            rx: 3;
+        }
+
+        .black-key.pressed {
+            fill: #FFD700;
+            transform: translateY(2px);
+        }
+
+        /* Finger indicators */
+        .finger-indicator {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 16px;
+            background: rgba(0,0,0,0.7);
+            transition: all 0.2s;
+        }
+
+        /* Overlays */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s;
+        }
+
+        .overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .great-job {
+            background: linear-gradient(135deg, #FFD700, #FF8C00);
+            padding: 40px;
+            border-radius: 30px;
+            text-align: center;
+        }
+
+        .great-job h1 {
+            font-size: 48px;
+            color: white;
+            margin-bottom: 20px;
+        }
+
+        .star {
+            font-size: 60px;
+            display: inline-block;
+            animation: starBurst 0.5s ease-out;
+        }
+
+        @keyframes starBurst {
+            0% { transform: scale(0); opacity: 0; }
+            50% { transform: scale(1.5); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .overlay-buttons {
+            display: flex;
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .overlay-btn {
+            padding: 15px 30px;
+            font-size: 20px;
+            border: none;
+            border-radius: 40px;
+            cursor: pointer;
+            font-family: 'Fredoka One', cursive;
+        }
+
+        .count-in {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 120px;
+            color: #FFD700;
+            text-shadow: 4px 4px 0px #FF8C00;
+            z-index: 1000;
+            opacity: 0;
+            animation: countIn 0.8s ease-out forwards;
+            pointer-events: none;
+        }
+
+        @keyframes countIn {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            20% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+            80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+        }
+
+        .note-glow {
+            animation: noteGlow 0.3s ease-out;
+        }
+
+        @keyframes noteGlow {
+            0% { filter: drop-shadow(0 0 0px #FFD700); }
+            50% { filter: drop-shadow(0 0 20px #FFD700); }
+            100% { filter: drop-shadow(0 0 0px #FFD700); }
+        }
+
+        @media (max-width: 768px) {
+            .bpm-number { font-size: 48px; }
+            .play-button { font-size: 20px; padding: 15px 40px; }
+            .logo { font-size: 32px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Screen 1: Tempo Selection -->
+        <div id="tempoScreen" class="screen">
+            <div class="tempo-container">
+                <div class="logo">🎹 KeySpark ⚡</div>
+                
+                <div class="timeline-container">
+                    <div class="timeline-track" id="timelineTrack">
+                        <div class="timeline-fill" id="timelineFill"></div>
+                        <div class="arrow-handle" id="arrowHandle">👇</div>
+                    </div>
+                    <div class="timeline-marks">
+                        <div class="timeline-mark" data-tempo="40">🐢 Learn Notes<br>40 BPM</div>
+                        <div class="timeline-mark" data-tempo="60">🚶 Practice Speed<br>60 BPM</div>
+                        <div class="timeline-mark" data-tempo="80">🏃 Performance Speed<br>80 BPM</div>
+                        <div class="timeline-mark" data-tempo="100">⚡ Show Off<br>100 BPM</div>
+                    </div>
+                </div>
+
+                <div class="bpm-display">
+                    <div class="bpm-number" id="bpmNumber">60</div>
+                    <div class="bpm-label">BEATS PER MINUTE</div>
+                </div>
+
+                <button class="play-button" id="startPracticeBtn">🎵 Let's Play! 🎵</button>
+            </div>
+        </div>
+
+        <!-- Screen 2: Practice Screen -->
+        <div id="practiceScreen" class="screen hidden">
+            <div class="practice-container">
+                <div class="sheet-music-area">
+                    <canvas id="staffCanvas" width="1200" height="200"></canvas>
+                </div>
+
+                <div class="controls-bar">
+                    <div class="tempo-box" id="tempoBox">60 BPM ⚡</div>
+                    <button class="playback-button" id="playSongBtn">🎵 Play Song 🎵</button>
+                </div>
+
+                <div class="piano-area">
+                    <div class="hand-container">
+                        <svg class="hand-svg" viewBox="0 0 200 100">
+                            <!-- Simplified child hand with fingers -->
+                            <g id="handGroup">
+                                <rect x="80" y="40" width="40" height="50" rx="10" fill="#FFDAB9"/>
+                                <!-- Thumb (finger 1) -->
+                                <rect x="70" y="30" width="15" height="30" rx="7" fill="#FFDAB9" id="finger1"/>
+                                <!-- Index (finger 2) -->
+                                <rect x="90" y="25" width="12" height="35" rx="6" fill="#FFDAB9" id="finger2"/>
+                                <!-- Middle (finger 3) -->
+                                <rect x="105" y="25" width="12" height="35" rx="6" fill="#FFDAB9" id="finger3"/>
+                                <!-- Ring (finger 4) -->
+                                <rect x="120" y="30" width="12" height="30" rx="6" fill="#FFDAB9" id="finger4"/>
+                                <!-- Pinky (finger 5) -->
+                                <rect x="135" y="35" width="10" height="25" rx="5" fill="#FFDAB9" id="finger5"/>
+                            </g>
+                        </svg>
+                    </div>
+                    <div class="keyboard-container">
+                        <svg id="keyboardSVG" viewBox="0 0 1000 200" style="width: 100%; height: 100%;"></svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Overlays -->
+        <div id="greatJobOverlay" class="overlay">
+            <div class="great-job">
+                <h1>🌟 Great Job! 🌟</h1>
+                <div id="starsContainer"></div>
+                <div class="overlay-buttons">
+                    <button class="overlay-btn" id="playAgainBtn">🎵 Play Again</button>
+                    <button class="overlay-btn" id="changeSpeedBtn">⚡ Change Speed</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Song data for Twinkle Twinkle Little Star (first line)
+        const songData = [
+            { note: "C4", finger: 1, beatStart: 1.0, duration: 0.5, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" },
+            { note: "C4", finger: 1, beatStart: 1.5, duration: 0.5, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" },
+            { note: "G4", finger: 5, beatStart: 2.0, duration: 0.5, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" },
+            { note: "G4", finger: 5, beatStart: 2.5, duration: 0.5, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" },
+            { note: "A4", finger: 4, beatStart: 3.0, duration: 0.5, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" },
+            { note: "A4", finger: 4, beatStart: 3.5, duration: 0.5, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" },
+            { note: "G4", finger: 5, beatStart: 4.0, duration: 1.0, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" },
+            { note: "F4", finger: 4, beatStart: 5.0, duration: 0.5, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" },
+            { note: "F4", finger: 4, beatStart: 5.5, duration: 0.5, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" },
+            { note: "E4", finger: 3, beatStart: 6.0, duration: 0.5, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" },
+            { note: "E4", finger: 3, beatStart: 6.5, duration: 0.5, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" },
+            { note: "D4", finger: 2, beatStart: 7.0, duration: 0.5, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" },
+            { note: "D4", finger: 2, beatStart: 7.5, duration: 0.5, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" },
+            { note: "C4", finger: 1, beatStart: 8.0, duration: 1.0, midiFile: "https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" }
+        ];
+
+        // Key positions mapping
+        const noteToKey = {
+            "C4": { x: 100, isBlack: false },
+            "C#4": { x: 140, isBlack: true },
+            "D4": { x: 180, isBlack: false },
+            "D#4": { x: 220, isBlack: true },
+            "E4": { x: 260, isBlack: false },
+            "F4": { x: 340, isBlack: false },
+            "F#4": { x: 380, isBlack: true },
+            "G4": { x: 420, isBlack: false },
+            "G#4": { x: 460, isBlack: true },
+            "A4": { x: 500, isBlack: false },
+            "A#4": { x: 540, isBlack: true },
+            "B4": { x: 580, isBlack: false },
+            "C5": { x: 660, isBlack: false }
+        };
+
+        // Staff positions (Y coordinate for each note)
+        const staffPositions = {
+            "C4": 140,
+            "D4": 130,
+            "E4": 120,
+            "F4": 110,
+            "G4": 100,
+            "A4": 90,
+            "B4": 80,
+            "C5": 70
+        };
+
+        // Finger colors
+        const fingerColors = {
+            1: "#FF4444", // Red
+            2: "#FF8C00", // Orange
+            3: "#FFD700", // Yellow
+            4: "#44BB44", // Green
+            5: "#4488FF"  // Blue
+        };
+
+        // App state
+        let currentBPM = 60;
+        let isPlaying = false;
+        let currentNoteIndex = 0;
+        let startTime = 0;
+        let animationFrame = null;
+        let audioContext = null;
+        let currentHighlightedNote = -1;
+
+        // DOM elements
+        const tempoScreen = document.getElementById('tempoScreen');
+        const practiceScreen = document.getElementById('practiceScreen');
+        const bpmNumber = document.getElementById('bpmNumber');
+        const tempoBox = document.getElementById('tempoBox');
+        const playSongBtn = document.getElementById('playSongBtn');
+        const greatJobOverlay = document.getElementById('greatJobOverlay');
+        const playAgainBtn = document.getElementById('playAgainBtn');
+        const changeSpeedBtn = document.getElementById('changeSpeedBtn');
+        const timelineTrack = document.getElementById('timelineTrack');
+        const arrowHandle = document.getElementById('arrowHandle');
+        const timelineFill = document.getElementById('timelineFill');
+        const startPracticeBtn = document.getElementById('startPracticeBtn');
+
+        // Initialize audio
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+        }
+
+        // Play piano sound using Web Audio API
+        async function playPianoSound(note, duration = 0.5) {
+            if (!audioContext) initAudio();
+            
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            // Map note to frequency (simplified)
+            const frequencies = {
+                "C4": 261.63, "C#4": 277.18, "D4": 293.66, "D#4": 311.13,
+                "E4": 329.63, "F4": 349.23, "F#4": 369.99, "G4": 392.00,
+                "G#4": 415.30, "A4": 440.00, "A#4": 466.16, "B4": 493.88,
+                "C5": 523.25
+            };
+            
+            oscillator.frequency.value = frequencies[note] || 440;
+            oscillator.type = 'sine';
+            
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + duration);
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + duration);
+        }
+
+        // Play metronome click
+        function playMetronome() {
+            if (!audioContext) initAudio();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.frequency.value = 1000;
+            oscillator.type = 'sine';
+            gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.1);
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.1);
+        }
+
+        // Play ding sound
+        function playDing() {
+            if (!audioContext) initAudio();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.frequency.value = 880;
+            oscillator.type = 'sine';
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.5);
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.5);
+        }
+
+        // Draw piano keyboard
+        function drawKeyboard() {
+            const svg = document.getElementById('keyboardSVG');
+            svg.innerHTML = '';
+            
+            const whiteKeys = ["C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5"];
+            const whiteKeyWidth = 70;
+            let startX = 50;
+            
+            whiteKeys.forEach((note, index) => {
+                const x = startX + index * whiteKeyWidth;
+                const key = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                key.setAttribute("x", x);
+                key.setAttribute("y", 50);
+                key.setAttribute("width", whiteKeyWidth - 2);
+                key.setAttribute("height", 130);
+                key.setAttribute("class", "white-key");
+                key.setAttribute("data-note", note);
+                key.addEventListener("click", () => playPianoSound(note, 0.5));
+                svg.appendChild(key);
+            });
+            
+            // Black keys
+            const blackKeys = ["C#4", "D#4", "F#4", "G#4", "A#4"];
+            const blackKeyWidth = 40;
+            const blackKeyHeight = 80;
+            
+            blackKeys.forEach((note) => {
+                let x;
+                switch(note) {
+                    case "C#4": x = startX + 70 - 20; break;
+                    case "D#4": x = startX + 140 - 20; break;
+                    case "F#4": x = startX + 280 - 20; break;
+                    case "G#4": x = startX + 350 - 20; break;
+                    case "A#4": x = startX + 420 - 20; break;
+                    default: x = 0;
+                }
+                const key = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                key.setAttribute("x", x);
+                key.setAttribute("y", 50);
+                key.setAttribute("width", blackKeyWidth);
+                key.setAttribute("height", blackKeyHeight);
+                key.setAttribute("class", "black-key");
+                key.setAttribute("data-note", note);
+                key.addEventListener("click", () => playPianoSound(note, 0.5));
+                svg.appendChild(key);
+            });
+        }
+
+        // Draw sheet music
+        let staffCanvas, ctx;
+        let noteElements = [];
+
+        function drawStaff() {
+            staffCanvas = document.getElementById('staffCanvas');
+            ctx = staffCanvas.getContext('2d');
+            staffCanvas.width = staffCanvas.clientWidth;
+            staffCanvas.height = staffCanvas.clientHeight;
+            
+            ctx.clearRect(0, 0, staffCanvas.width, staffCanvas.height);
+            
+            // Draw 5 staff lines
+            const lineSpacing = 15;
+            const startY = 50;
+            
+            for (let i = 0; i < 5; i++) {
+                const y = startY + i * lineSpacing;
+                ctx.beginPath();
+                ctx.moveTo(50, y);
+                ctx.lineTo(staffCanvas.width - 50, y);
+                ctx.strokeStyle = '#FFFFFF';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+            
+            // Draw notes
+            const noteSpacing = (staffCanvas.width - 100) / (songData.length - 1);
+            
+            songData.forEach((note, index) => {
+                const x = 50 + index * noteSpacing;
+                const y = staffPositions[note.note] || 100;
+                
+                // Draw note head
+                ctx.fillStyle = '#FFFFFF';
+                ctx.beginPath();
+                ctx.ellipse(x, y, 8, 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.ellipse(x, y, 6, 4, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Draw stem
+                ctx.beginPath();
+                ctx.moveTo(x + 8, y);
+                ctx.lineTo(x + 8, y - 25);
+                ctx.strokeStyle = '#FFFFFF';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // Draw finger number above note
+                ctx.fillStyle = fingerColors[note.finger];
+                ctx.font = 'bold 16px "Fredoka One", cursive';
+                ctx.textAlign = 'center';
+                ctx.fillText(note.finger.toString(), x, y - 30);
+                
+                // Store note position for playhead
+                noteElements.push({ x, y, note, index });
+            });
+        }
+
+        // Highlight note on staff
+        function highlightNote(index, highlight = true) {
+            if (!ctx || !noteElements[index]) return;
+            
+            const note = noteElements[index];
+            const x = note.x;
+            const y = note.y;
+            
+            if (highlight) {
+                ctx.save();
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = fingerColors[songData[index].finger];
+                ctx.fillStyle = fingerColors[songData[index].finger];
+                ctx.beginPath();
+                ctx.ellipse(x, y, 12, 9, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+                
+                // Re-draw note on top
+                ctx.fillStyle = '#FFFFFF';
+                ctx.beginPath();
+                ctx.ellipse(x, y, 8, 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.ellipse(x, y, 6, 4, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Re-draw stem
+                ctx.beginPath();
+                ctx.moveTo(x + 8, y);
+                ctx.lineTo(x + 8, y - 25);
+                ctx.strokeStyle = '#FFFFFF';
+                ctx.stroke();
+            }
+        }
+
+        // Press key on keyboard
+        function pressKey(noteName, finger) {
+            const keys = document.querySelectorAll(`[data-note="${noteName}"]`);
+            keys.forEach(key => {
+                key.classList.add('pressed');
+                setTimeout(() => key.classList.remove('pressed'), 200);
+            });
+            
+            // Animate finger
+            const fingerElement = document.getElementById(`finger${finger}`);
+            if (fingerElement) {
+                fingerElement.style.transform = 'translateY(10px)';
+                setTimeout(() => fingerElement.style.transform = '', 200);
+            }
+            
+            playPianoSound(noteName, 0.5);
+        }
+
+        // Show count-in animation
+        function showCountIn(number) {
+            const div = document.createElement('div');
+            div.className = 'count-in';
+            div.textContent = number;
+            document.body.appendChild(div);
+            setTimeout(() => div.remove(), 800);
+        }
+
+        // Playback routine
+        async function startPlayback() {
+            if (isPlaying) return;
+            
+            initAudio();
+            isPlaying = true;
+            currentNoteIndex = 0;
+            
+            // Highlight first note and wait
+            highlightNote(0, true);
+            playDing();
+            
+            // Wait 3 seconds for preparation
+            await new Promise(resolve => setTimeout(resolve, 3000));
+            
+            // Count-in
+            for (let i = 1; i <= 4; i++) {
+                showCountIn(i);
+                playMetronome();
+                await new Promise(resolve => setTimeout(resolve, 60000 / currentBPM));
+            }
+            
+            startTime = Date.now();
+            
+            // Start playback loop
+            while (isPlaying && currentNoteIndex < songData.length) {
+                const elapsedSeconds = (Date.now() - startTime) / 1000;
+                const songTime = elapsedSeconds * (currentBPM / 60);
+                const currentNote = songData[currentNoteIndex];
+                
+                if (songTime >= currentNote.beatStart - 0.05) {
+                    // Play note
+                    highlightNote(currentNoteIndex, true);
+                    pressKey(currentNote.note, currentNote.finger);
+                    
+                    // Schedule note release for long notes
+                    if (currentNote.duration >= 1) {
+                        setTimeout(() => {
+                            highlightNote(currentNoteIndex, false);
+                        }, currentNote.duration * (60000 / currentBPM));
+                    } else {
+                        setTimeout(() => {
+                            highlightNote(currentNoteIndex, false);
+                        }, 300);
+                    }
+                    
+                    currentNoteIndex++;
+                }
+                
+                // Update playhead position (draw red line)
+                if (ctx && noteElements.length > 0) {
+                    drawStaff(); // Redraw staff
+                    const progress = Math.min(songTime / 8, 1);
+                    const playheadX = 50 + progress * (staffCanvas.width - 100);
+                    ctx.beginPath();
+                    ctx.moveTo(playheadX, 30);
+                    ctx.lineTo(playheadX, staffCanvas.height - 30);
+                    ctx.strokeStyle = '#FF4444';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                    
+                    // Re-highlight current note
+                    if (currentNoteIndex > 0 && currentNoteIndex <= songData.length) {
+                        highlightNote(currentNoteIndex - 1, true);
+                    }
+                }
+                
+                await new Promise(resolve => setTimeout(resolve, 10));
+            }
+            
+            if (currentNoteIndex >= songData.length) {
+                showGreatJob();
+            }
+            
+            isPlaying = false;
+        }
+
+        // Show great job overlay
+        function showGreatJob() {
+            const starsContainer = document.getElementById('starsContainer');
+            starsContainer.innerHTML = '';
+            for (let i = 0; i < 3; i++) {
+                setTimeout(() => {
+                    const star = document.createElement('div');
+                    star.className = 'star';
+                    star.textContent = '⭐';
+                    starsContainer.appendChild(star);
+                }, i * 200);
+            }
+            greatJobOverlay.classList.add('show');
+        }
+
+        // Reset and play again
+        function resetAndPlay() {
+            greatJobOverlay.classList.remove('show');
+            isPlaying = false;
+            setTimeout(() => startPlayback(), 500);
+        }
+
+        // Return to tempo screen
+        function returnToTempo() {
+            isPlaying = false;
+            greatJobOverlay.classList.remove('show');
+            practiceScreen.classList.add('hidden');
+            tempoScreen.classList.remove('hidden');
+        }
+
+        // Update tempo based on selection
+        function updateTempo(tempo) {
+            currentBPM = tempo;
+            bpmNumber.textContent = tempo;
+            tempoBox.textContent = `${tempo} BPM ⚡`;
+            
+            // Update timeline
+            const tempos = [40, 60, 80, 100];
+            const index = tempos.indexOf(tempo);
+            const percentage = (index / 3) * 100;
+            timelineFill.style.width = `${percentage}%`;
+            arrowHandle.style.left = `${percentage}%`;
+            
+            // Update active mark
+            document.querySelectorAll('.timeline-mark').forEach((mark, i) => {
+                if (i === index) mark.classList.add('active');
+                else mark.classList.remove('active');
+            });
+        }
+
+        // Event listeners
+        startPracticeBtn.addEventListener('click', () => {
+            tempoScreen.classList.add('hidden');
+            practiceScreen.classList.remove('hidden');
+            drawStaff();
+            drawKeyboard();
+        });
+        
+        playSongBtn.addEventListener('click', startPlayback);
+        playAgainBtn.addEventListener('click', resetAndPlay);
+        changeSpeedBtn.addEventListener('click', returnToTempo);
+        
+        tempoBox.addEventListener('click', returnToTempo);
+        
+        // Timeline interaction
+        timelineTrack.addEventListener('click', (e) => {
+            const rect = timelineTrack.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const percentage = Math.min(Math.max(x / rect.width, 0), 1);
+            const tempos = [40, 60, 80, 100];
+            const index = Math.round(percentage * 3);
+            updateTempo(tempos[index]);
+        });
+        
+        document.querySelectorAll('.timeline-mark').forEach((mark, index) => {
+            mark.addEventListener('click', () => {
+                const tempo = parseInt(mark.dataset.tempo);
+                updateTempo(tempo);
+            });
+        });
+        
+        // Create floating musical notes
+        function createFloatingNotes() {
+            setInterval(() => {
+                const note = document.createElement('div');
+                note.className = 'floating-note';
+                const notes = ['🎵', '🎶', '🎹', '⭐'];
+                note.textContent = notes[Math.floor(Math.random() * notes.length)];
+                note.style.left = Math.random() * 100 + '%';
+                note.style.animationDuration = Math.random() * 3 + 4 + 's';
+                note.style.fontSize = (Math.random() * 20 + 20) + 'px';
+                document.body.appendChild(note);
+                setTimeout(() => note.remove(), 7000);
+            }, 2000);
+        }
+        
+        createFloatingNotes();
+        drawKeyboard();
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            if (!practiceScreen.classList.contains('hidden')) {
+                drawStaff();
+            }
+        });
+        
+        // Initialize
+        updateTempo(60);
+        
+        console.log('KeySpark Ready! 🎹✨');
+    </script>
+</body>
+</html>
